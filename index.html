@@ -45,6 +45,7 @@ header h1{font-size:1.02rem;margin:0;letter-spacing:-.01em;white-space:nowrap}.s
 .card.dragging{opacity:.3}.col.drop{outline:2px dashed var(--acc);outline-offset:-3px;background:color-mix(in srgb,var(--acc) 10%,var(--colbg))}
 body.dnd,body.dnd *{-webkit-user-select:none!important;user-select:none!important;cursor:grabbing!important}body.dnd #view.bm{scroll-snap-type:none!important}
 .hint{font-size:.74rem;color:var(--mut);padding:0 14px 6px}
+.dh{flex:1 1 100%;font-size:.8rem;color:var(--mut)}.dh.bad{color:#e5484d;font-weight:600}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#162033;color:#fff;padding:9px 14px;border-radius:10px;font-size:.88rem;z-index:60;display:none;max-width:92vw;box-shadow:0 6px 20px rgba(0,0,0,.3);align-items:center;gap:12px}#toast.on{display:flex}#toast button{background:none;border:0;color:#9ec1ff;font-weight:600;cursor:pointer;padding:0}
 .files{margin-bottom:10px;display:flex;flex-direction:column;gap:6px}.files .f{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:6px 9px;font-size:.84rem}.files .f span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.files .f small{color:var(--mut)}
 .files .btn{padding:4px 9px;font-size:.8rem}.pv{width:100%;height:68vh;border:1px solid var(--line);border-radius:9px;background:#fff;margin-top:4px}.pvi{max-width:100%;border-radius:9px;margin-top:4px}
@@ -71,7 +72,7 @@ body.dnd,body.dnd *{-webkit-user-select:none!important;user-select:none!importan
 <div id="app" hidden>
 <header><h1>Theo dõi ứng viên</h1><span id="upd" style="color:var(--mut);font-size:.8rem"></span><span class="sp"></span>
 <button class="btn" id="ub" disabled title="Hoàn tác thao tác chuyển giai đoạn gần nhất (Ctrl+Z)">↶ Hoàn tác</button><button class="btn" id="fb">🔍 Lọc</button><button class="btn" id="vb">Dạng bảng</button><button class="btn" id="ex" title="Sao chép các chỉnh sửa tay để gửi lại cho trợ lý">Xuất chỉnh sửa</button>
-<div class="filters"><input id="q" class="inp" placeholder="Tìm tên, email, vị trí…"><select id="fRole" class="inp"><option value="">Mọi vị trí</option></select><select id="fSrc" class="inp"><option value="">Mọi nguồn</option></select><select id="fDate" class="inp"><option value="">Mọi ngày</option><option value="0">Hôm nay</option><option value="1">Hôm qua</option><option value="7">7 ngày qua</option><option value="30">30 ngày qua</option><option value="c">Chọn khoảng ngày…</option></select><input id="dFrom" class="inp" type="date" hidden title="Từ ngày"><input id="dTo" class="inp" type="date" hidden title="Đến ngày"></div></header>
+<div class="filters"><input id="q" class="inp" placeholder="Tìm tên, email, vị trí…"><select id="fRole" class="inp"><option value="">Mọi vị trí</option></select><select id="fSrc" class="inp"><option value="">Mọi nguồn</option></select><select id="fDate" class="inp"><option value="">Mọi ngày</option><option value="0">Hôm nay</option><option value="1">Hôm qua</option><option value="7">7 ngày qua</option><option value="30">30 ngày qua</option><option value="w">Tuần này</option><option value="m">Tháng này</option><option value="pm">Tháng trước</option><option value="c">Chọn khoảng ngày…</option></select><input id="dFrom" class="inp" type="date" hidden title="Từ ngày"><input id="dTo" class="inp" type="date" hidden title="Đến ngày"><span id="dHint" class="dh" hidden></span></div></header>
 <div class="sum" id="sum"></div><div id="view"></div></div>
 <div id="toast"><span id="tm"></span><button id="tu">Hoàn tác</button></div>
 <div class="drawer" id="dr"><div class="dh"><button class="x" id="dx" aria-label="Đóng">×</button><h3 id="dn"></h3><div id="ds" style="color:var(--mut);font-size:.85rem"></div>
@@ -142,13 +143,23 @@ const WD=['Chủ nhật','Thứ hai','Thứ ba','Thứ tư','Thứ năm','Thứ 
 function dayLabel(t){if(!t)return 'Không rõ ngày';const k=DAY0(t),T=TODAY(),dd=Math.round((T-k)/864e5),d=new Date(k),f=`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
  return (dd===0?'Hôm nay · ':dd===1?'Hôm qua · ':'')+WD[d.getDay()]+', '+f}
 const srcCls=c=>/trực tiếp/i.test(c.source)?'src-d':/nina/i.test(c.source)?'src-n':'src-o';
+const vD=el=>{const v=el.value;return v&&/^20\d\d-\d\d-\d\d$/.test(v)?v:''};
 function dateOk(c){const v=fDate.value;if(!v)return true;const t=c.last_ts||0;if(!t)return false;const k=DAY0(t),T=TODAY();
+ const dn=new Date(T),mS=new Date(dn.getFullYear(),dn.getMonth(),1).getTime(),pmS=new Date(dn.getFullYear(),dn.getMonth()-1,1).getTime(),wS=T-((dn.getDay()+6)%7)*864e5;
+ if(v==='w')return k>=wS;if(v==='m')return k>=mS;if(v==='pm')return k>=pmS&&k<mS;
  if(v==='0')return k===T;if(v==='1')return k===T-864e5;if(v==='7')return k>=T-6*864e5;if(v==='30')return k>=T-29*864e5;
- const a=dFrom.value?new Date(dFrom.value+'T00:00:00').getTime():-Infinity,b=dTo.value?new Date(dTo.value+'T00:00:00').getTime():Infinity;return k>=a&&k<=b}
+ const a=vD(dFrom)?new Date(vD(dFrom)+'T00:00:00').getTime():-Infinity,b=vD(dTo)?new Date(vD(dTo)+'T00:00:00').getTime():Infinity;return k>=a&&k<=b}
+const fmtD=v=>v.split('-').reverse().join('/');
+
+function dateHint(){const h=document.getElementById('dHint');let m='',bad=false;
+ if(fDate.value==='c'){if(dFrom.validity.badInput||dTo.validity.badInput||(dFrom.value&&!vD(dFrom))||(dTo.value&&!vD(dTo))){m='Ngày không hợp lệ (ví dụ tháng 11 chỉ có 30 ngày). Ô đó đang bị bỏ qua, hãy nhập lại.';bad=true}
+  else if(!vD(dFrom)&&!vD(dTo))m='Chọn từ ngày và/hoặc đến ngày.';
+  else m='Đang lọc từ '+(vD(dFrom)?fmtD(vD(dFrom)):'đầu')+' đến '+(vD(dTo)?fmtD(vD(dTo)):'hiện tại')+'.'}
+ h.textContent=m;h.hidden=!m;h.classList.toggle('bad',bad)}
 function grp(it,fn){let last=null,h='';for(const c of it){const k=c.last_ts?DAY0(c.last_ts):0;if(k!==last){last=k;h+=fn(dayLabel(c.last_ts))}h+=fn(null,c)}return h}
 function filt(){const t=q.value.toLowerCase();return D.candidates.filter(c=>(stageFilter!=='__need'||c.needs_action)&&(!fRole.value||c.role===fRole.value)&&(!fSrc.value||c.source===fSrc.value)&&dateOk(c)&&(!t||(c.name+' '+c.email+' '+c.role+' '+(c.subject||'')).toLowerCase().includes(t)))}
 function card(c){const s=stageOf(c);return `<div class="card" style="--c:${col(s)}" data-e="${esc(c.email)}"><b>${esc(c.name)}</b><div class="r">${esc(c.role)}${view==='list'?' · '+esc(lab(s)):''}</div><div class="m">${c.needs_action?'<span class="tag new">Cần xử lý</span>':''}${c.unread?'<span class="tag new">Chưa đọc</span>':''}${c.waiting_days>=3?`<span class="tag">Chờ ${c.waiting_days} ngày</span>`:''}${OV[c.email]?'<span class="tag man">Chỉnh tay</span>':''}<span class="tag ${srcCls(c)}">${esc(c.source)}</span><span class="tag dt">${esc(c.last_activity)}</span>${c.files&&c.files.length?'<span class="tag" title="Có tệp đính kèm xem được">📎 CV</span>':c.links&&c.links.length?'<span class="tag" title="Có link CV">🔗 Link CV</span>':''}</div><select class="stsel" data-sel="${esc(c.email)}" aria-label="Chuyển giai đoạn">${D.stages.map(x=>`<option value="${x.id}"${x.id===s?' selected':''}>${esc(x.label)}</option>`).join('')}</select></div>`}
-function render(){const L=filt();ub.disabled=!UNDO.length;ub.textContent='↶ Hoàn tác'+(UNDO.length?' ('+UNDO.length+')':'');const nn=D.candidates.filter(c=>c.needs_action).length;
+function render(){dateHint();const L=filt();ub.disabled=!UNDO.length;ub.textContent='↶ Hoàn tác'+(UNDO.length?' ('+UNDO.length+')':'');const nn=D.candidates.filter(c=>c.needs_action).length;
  document.getElementById('sum').innerHTML=`<span class="chip ${stageFilter?'':'on'}" data-s="">Tất cả<b>${L.length}</b></span><span class="chip ${stageFilter==='__need'?'on':''}" data-s="__need" style="border-left:4px solid #e5484d">⚠ Cần xử lý<b>${nn}</b></span>`+D.stages.map(s=>`<span class="chip ${stageFilter===s.id?'on':''}" data-s="${s.id}" style="border-left:4px solid ${s.color}">${esc(s.label)}<b>${L.filter(c=>stageOf(c)===s.id).length}</b></span>`).join('');
  document.querySelectorAll('.chip').forEach(e=>e.onclick=()=>{stageFilter=e.dataset.s;render();document.getElementById('view').scrollTop=0});vb.textContent=view==='board'?'Dạng bảng':'Dạng cột';
  const V=document.getElementById('view'),top=V.scrollTop,left=V.scrollLeft;V.className=view==='board'?'bm':'';const colTops=[...V.querySelectorAll('.col')].map(c=>c.scrollTop);
